@@ -49,6 +49,7 @@ import com.bass.app.BassState
 import com.bass.app.ConnectionPhase
 import com.bass.app.R
 import com.bass.app.ui.components.BassCard
+import com.bass.app.ui.components.BassLogo
 
 private const val PIN_LENGTH = 6
 
@@ -69,12 +70,7 @@ private fun AuthPage(content: @Composable () -> Unit) {
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = "BASS",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Black,
-            )
+            BassLogo(size = 84.dp)
             Spacer(Modifier.height(28.dp))
             content()
         }

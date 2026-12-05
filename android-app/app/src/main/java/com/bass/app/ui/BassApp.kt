@@ -2,27 +2,30 @@ package com.bass.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,10 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bass.app.AppViewModel
@@ -45,6 +50,11 @@ import com.bass.app.CaptureFlow
 import com.bass.app.ConnectionPhase
 import com.bass.app.R
 import com.bass.app.Tab
+import com.bass.app.ui.components.BassGlyph
+import com.bass.app.ui.components.BassIcon
+import com.bass.app.ui.components.BassLogoInline
+import com.bass.app.ui.components.GlassIconButton
+import com.bass.app.ui.components.GlowBackground
 import com.bass.app.ui.screens.AlreadyPairedScreen
 import com.bass.app.ui.screens.ConsoleScreen
 import com.bass.app.ui.screens.CommissioningScreen
@@ -56,6 +66,7 @@ import com.bass.app.ui.screens.PinScreen
 import com.bass.app.ui.screens.SettingsScreen
 import com.bass.app.ui.screens.StartScreen
 import com.bass.app.ui.screens.UsersScreen
+import com.bass.app.ui.theme.BassColors
 import com.bass.app.ui.theme.BassTheme
 
 @Composable
@@ -80,10 +91,7 @@ fun BassApp(viewModel: AppViewModel) {
         }
 
     BassTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
+        GlowBackground {
             val pinPrompt = state.pinPrompt
             when {
                 pinPrompt != null ->
@@ -209,38 +217,20 @@ private fun ConnectedApp(
 ) {
     Scaffold(
         modifier = Modifier.imePadding(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppHeader(state = state, onLogout = viewModel::logout) },
+        containerColor = Color.Transparent,
+        topBar = {
+            AppHeader(
+                state = state,
+                onRefresh = viewModel::refresh,
+                onLogout = viewModel::logout,
+            )
+        },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(
-                    modifier =
-                        Modifier.windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                        ),
-                ) {
-                    OutlinedButton(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .heightIn(min = 48.dp),
-                        enabled = !state.busy && !state.refreshing,
-                        onClick = viewModel::refresh,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (state.refreshing) R.string.action_refreshing
-                                else R.string.action_refresh,
-                            ),
-                        )
-                    }
-                    AppNavigation(
-                        selectedTab = state.selectedTab,
-                        isAdmin = state.identity?.user?.isAdmin == true,
-                        onSelect = viewModel::selectTab,
-                    )
-                }
-            }
+            AppNavigation(
+                selectedTab = state.selectedTab,
+                isAdmin = state.identity?.user?.isAdmin == true,
+                onSelect = viewModel::selectTab,
+            )
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
@@ -275,49 +265,63 @@ private fun ConnectedApp(
 @Composable
 private fun AppHeader(
     state: BassState,
+    onRefresh: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                )
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                        ),
-                    )
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(
-                    text = "BASS",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
+            BassLogoInline()
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassIconButton(
+                    glyph = BassGlyph.REFRESH,
+                    contentDescription =
+                        stringResource(
+                            if (state.refreshing) R.string.action_refreshing
+                            else R.string.action_refresh,
+                        ),
+                    enabled = !state.busy && !state.refreshing,
+                    onClick = onRefresh,
                 )
-                Text(
-                    text = state.device?.name ?: stringResource(R.string.console_unknown),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                state.identity?.user?.name?.let { name ->
-                    Text(
-                        text = name,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                TextButton(
+                GlassIconButton(
+                    glyph = BassGlyph.LOGOUT,
+                    contentDescription = stringResource(R.string.action_log_out),
                     enabled = !state.busy,
                     onClick = onLogout,
-                ) {
-                    Text(stringResource(R.string.action_log_out))
-                }
+                )
             }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = state.identity?.user?.name ?: stringResource(R.string.console_unknown),
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(
+                text = state.device?.name ?: stringResource(R.string.console_unknown),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (state.refreshing) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = BassColors.Lime,
+                trackColor = Color.Transparent,
+            )
         }
     }
 }
@@ -325,7 +329,7 @@ private fun AppHeader(
 private data class NavigationDestination(
     val tab: Tab,
     val label: Int,
-    val glyph: String,
+    val glyph: BassGlyph,
 )
 
 @Composable
@@ -336,26 +340,83 @@ private fun AppNavigation(
 ) {
     val destinations =
         buildList {
-            add(NavigationDestination(Tab.CONSOLE, R.string.nav_console, "⌂"))
-            add(NavigationDestination(Tab.USERS, R.string.nav_users, "♙"))
-            add(NavigationDestination(Tab.LOGS, R.string.nav_logs, "≡"))
-            if (isAdmin) add(NavigationDestination(Tab.SETTINGS, R.string.nav_settings, "⚙"))
+            add(NavigationDestination(Tab.CONSOLE, R.string.nav_console, BassGlyph.HOME))
+            add(NavigationDestination(Tab.USERS, R.string.nav_users, BassGlyph.PEOPLE))
+            add(NavigationDestination(Tab.LOGS, R.string.nav_logs, BassGlyph.ACTIVITY))
+            if (isAdmin) add(NavigationDestination(Tab.SETTINGS, R.string.nav_settings, BassGlyph.SETTINGS))
         }
+    val pillShape = RoundedCornerShape(26.dp)
 
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        destinations.forEach { destination ->
-            NavigationBarItem(
-                selected = selectedTab == destination.tab,
-                onClick = { onSelect(destination.tab) },
-                icon = {
+    Box(
+        modifier =
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                    ),
+                )
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .shadow(18.dp, pillShape)
+                    .clip(pillShape)
+                    .background(Color(0xF00E1B14))
+                    .border(1.dp, BassColors.Line, pillShape)
+                    .selectableGroup()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { destination ->
+                val selected = selectedTab == destination.tab
+                Column(
+                    modifier =
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                onClick = { onSelect(destination.tab) },
+                            )
+                            .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val dotShape = RoundedCornerShape(14.dp)
+                    Box(
+                        modifier =
+                            Modifier.size(width = 48.dp, height = 32.dp)
+                                .then(
+                                    if (selected) {
+                                        Modifier.shadow(
+                                            14.dp,
+                                            dotShape,
+                                            ambientColor = BassColors.Lime,
+                                            spotColor = BassColors.Lime,
+                                        )
+                                            .clip(dotShape)
+                                            .background(BassColors.Lime)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BassIcon(
+                            glyph = destination.glyph,
+                            tint = if (selected) BassColors.OnLime else BassColors.Dim,
+                            size = 20.dp,
+                        )
+                    }
                     Text(
-                        text = destination.glyph,
-                        modifier = Modifier.clearAndSetSemantics {},
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(destination.label),
+                        color = if (selected) BassColors.Lime else BassColors.Dim,
+                        style = MaterialTheme.typography.labelSmall,
                     )
-                },
-                label = { Text(stringResource(destination.label)) },
-            )
+                }
+            }
         }
     }
 }

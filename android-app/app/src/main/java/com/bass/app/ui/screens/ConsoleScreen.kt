@@ -1,13 +1,21 @@
 package com.bass.app.ui.screens
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -19,8 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bass.app.AppViewModel
 import com.bass.app.BassState
@@ -31,8 +40,12 @@ import com.bass.app.ControllerState
 import com.bass.app.R
 import com.bass.app.ui.components.BassCard
 import com.bass.app.ui.components.ChipTone
+import com.bass.app.ui.components.GlowBar
+import com.bass.app.ui.components.HeroCard
 import com.bass.app.ui.components.SectionTitle
 import com.bass.app.ui.components.StatusChip
+import com.bass.app.ui.theme.BassColors
+import com.bass.app.ui.theme.CaptionStyle
 import kotlinx.coroutines.delay
 
 @Composable
@@ -57,7 +70,7 @@ fun ConsoleScreen(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { CurrentStateCard(state, nowElapsedMillis, viewModel::lock) }
@@ -110,33 +123,31 @@ private fun CurrentStateCard(
     val ignitionOn =
         if (simulated) status?.ignitionOn == true
         else controllerFresh && controller.ignition == ControllerIgnitionState.ON
-    BassCard {
-        SectionTitle(
-            title = stringResource(R.string.console_current_state),
-        )
+    val ignitionUncertain =
+        !simulated &&
+            (!controllerFresh || controller.ignition == ControllerIgnitionState.UNKNOWN)
+    val onLimeMuted = BassColors.OnLime.copy(alpha = 0.68f)
+    HeroCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(lockLabel),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                text = stringResource(R.string.console_current_state).uppercase(),
+                color = onLimeMuted,
+                style = CaptionStyle,
             )
-            StatusChip(
+            HeroChip(
                 text = stringResource(ignitionLabel),
-                tone =
-                    when {
-                        ignitionOn -> ChipTone.SUCCESS
-                        !simulated &&
-                            (!controllerFresh ||
-                                controller.ignition == ControllerIgnitionState.UNKNOWN) ->
-                            ChipTone.WARNING
-                        else -> ChipTone.DEFAULT
-                    },
+                active = ignitionOn,
+                warning = ignitionUncertain,
             )
         }
+        Text(
+            text = stringResource(lockLabel),
+            style = MaterialTheme.typography.displaySmall,
+        )
         if (!simulated) {
             Text(
                 text =
@@ -147,29 +158,62 @@ private fun CurrentStateCard(
                             R.string.console_controller_unavailable
                         }
                     ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = onLimeMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         if (status?.phoneLockAvailable == true && state.phase == ConnectionPhase.CONNECTED) {
             // Locks the doors and arms the alarm; the view model asks for the PIN.
             Button(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 enabled = !state.busy,
                 onClick = onLock,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = BassColors.OnLime,
+                        contentColor = BassColors.Lime,
+                        disabledContainerColor = BassColors.OnLime.copy(alpha = 0.35f),
+                        disabledContentColor = BassColors.OnLime.copy(alpha = 0.6f),
+                    ),
             ) {
                 Text(stringResource(R.string.console_lock))
             }
             Text(
                 text = stringResource(R.string.console_lock_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = onLimeMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         Text(
             text = stringResource(R.string.console_host_controls_only),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = onLimeMuted,
             style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** Dark pill that reads well on the lime hero card. */
+@Composable
+private fun HeroChip(text: String, active: Boolean, warning: Boolean) {
+    val dot =
+        when {
+            active -> Color(0xFF1E7A3C)
+            warning -> Color(0xFF9A6A00)
+            else -> BassColors.OnLime.copy(alpha = 0.45f)
+        }
+    Row(
+        modifier =
+            Modifier.clip(RoundedCornerShape(999.dp))
+                .background(BassColors.OnLime.copy(alpha = 0.10f))
+                .padding(horizontal = 11.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+        Text(
+            text = text,
+            color = BassColors.OnLime,
+            style = MaterialTheme.typography.labelSmall,
         )
     }
 }
@@ -185,23 +229,24 @@ private fun StatusMetrics(state: BassState) {
             modifier = Modifier.weight(1f),
             label = stringResource(R.string.console_battery),
             value = status?.battery?.let { "$it%" } ?: stringResource(R.string.console_unknown),
+            fraction = status?.battery?.let { it / 100f },
         )
     }
 }
 
 @Composable
-private fun Metric(modifier: Modifier, label: String, value: String) {
+private fun Metric(modifier: Modifier, label: String, value: String, fraction: Float?) {
     BassCard(modifier = modifier) {
         Text(
-            text = label,
+            text = label.uppercase(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
+            style = CaptionStyle,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMedium,
         )
+        if (fraction != null) GlowBar(fraction = fraction)
     }
 }
 

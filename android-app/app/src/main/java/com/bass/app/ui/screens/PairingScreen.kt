@@ -46,6 +46,7 @@ import com.bass.app.R
 import com.bass.app.readSecurityMaterial
 import com.bass.app.camera.CameraPanel
 import com.bass.app.ui.components.BassCard
+import com.bass.app.ui.components.BassLogo
 import com.bass.app.ui.components.ChipTone
 import com.bass.app.ui.components.StatusChip
 
@@ -107,12 +108,7 @@ fun PairingScreen(
             .padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = "BASS",
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Black,
-        )
+        BassLogo(size = 84.dp)
         Spacer(Modifier.height(28.dp))
 
         BassCard {

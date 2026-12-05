@@ -37,6 +37,7 @@ import com.bass.app.CommissioningPurpose
 import com.bass.app.MAX_USER_NAME_LENGTH
 import com.bass.app.R
 import com.bass.app.ui.components.BassCard
+import com.bass.app.ui.components.BassLogo
 
 @Composable
 fun CommissioningScreen(state: BassState, viewModel: AppViewModel) {
@@ -67,12 +68,7 @@ fun CommissioningScreen(state: BassState, viewModel: AppViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = "BASS",
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Black,
-        )
+        BassLogo(size = 84.dp)
         Spacer(Modifier.height(28.dp))
         BassCard {
             Text(

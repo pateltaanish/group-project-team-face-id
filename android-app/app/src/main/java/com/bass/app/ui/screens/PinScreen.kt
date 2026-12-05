@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +49,7 @@ import com.bass.app.PinPrompt
 import com.bass.app.PinPurpose
 import com.bass.app.PinStage
 import com.bass.app.R
+import com.bass.app.ui.components.BassLogo
 
 private const val PIN_LENGTH = 6
 private const val CLEARED_PIN_CHARACTER = '\u0000'
@@ -76,7 +78,7 @@ fun PinScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
+        color = Color.Transparent,
     ) {
         Column(
             modifier =
@@ -92,12 +94,7 @@ fun PinScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    text = "BASS",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                )
+                BassLogo(size = 56.dp, showWordmark = false)
                 Text(
                     text =
                         stringResource(

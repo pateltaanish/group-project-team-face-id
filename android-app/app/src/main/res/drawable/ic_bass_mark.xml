@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BASS face-scan mark: corner brackets around a simple face. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:strokeColor="#B8F36B"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6,16V10Q6,6 10,6H16M32,6H38Q42,6 42,10V16M6,32V38Q6,42 10,42H16M42,32V38Q42,42 38,42H32" />
+    <path
+        android:strokeColor="#B8F36B"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18,18.5V22M30,18.5V22M24,20V27H22M18,31Q24,36 30,31" />
+</vector>
