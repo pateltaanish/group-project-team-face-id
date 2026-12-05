@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -172,70 +171,52 @@ fun StatusChip(
     }
 }
 
-/** BASS face-scan logo in a glowing glass tile, optionally above the wordmark. */
+/**
+ * Team BASS logo. With [showWordmark] it shows the full artwork (shield, cars and
+ * "B.A.S.S" lettering); without it only the fish shield. [size] is the shield height.
+ */
 @Composable
 fun BassLogo(
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
     showWordmark: Boolean = true,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LogoTile(size)
-        if (showWordmark) {
-            Spacer(Modifier.height(size * 0.18f))
-            Wordmark(fontSizeSp = (size.value * 0.2f).coerceAtLeast(14f))
-        }
-    }
-}
-
-/** Small header lockup: logo tile beside the "BASS" wordmark. */
-@Composable
-fun BassLogoInline(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LogoTile(34.dp)
-        Wordmark(fontSizeSp = 17f)
-    }
-}
-
-@Composable
-private fun LogoTile(size: Dp) {
-    val shape = RoundedCornerShape(size * 0.32f)
-    Box(
-        modifier =
-            Modifier.size(size)
-                .shadow(size * 0.4f, shape, ambientColor = BassColors.Lime, spotColor = BassColors.Lime)
-                .clip(shape)
-                .background(BassColors.Surface)
-                .background(
-                    Brush.linearGradient(listOf(Color(0x38B8F36B), Color(0x0F5FD6A0))),
-                )
-                .border(1.dp, Color(0x40B8F36B), shape),
-        contentAlignment = Alignment.Center,
-    ) {
+    if (showWordmark) {
         Image(
-            painter = painterResource(R.drawable.ic_bass_mark),
-            contentDescription = null,
-            modifier = Modifier.size(size * 0.62f),
+            painter = painterResource(R.drawable.bass_logo_full),
+            contentDescription = "BASS",
+            modifier = modifier.size(size * 2.7f),
+        )
+    } else {
+        Image(
+            painter = painterResource(R.drawable.bass_logo_shield),
+            contentDescription = "BASS",
+            modifier = modifier.size(size),
         )
     }
 }
 
+/** Small header lockup: fish shield beside the "BASS" wordmark. */
 @Composable
-private fun Wordmark(fontSizeSp: Float) {
-    Text(
-        text = "BASS",
-        color = BassColors.Lime,
-        fontSize = fontSizeSp.sp,
-        fontWeight = FontWeight.Black,
-        letterSpacing = (fontSizeSp * 0.28f).sp,
-    )
+fun BassLogoInline(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.bass_logo_shield),
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+        )
+        Text(
+            text = "BASS",
+            color = BassColors.Lime,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 4.8.sp,
+        )
+    }
 }
 
 /** Full-screen background with a soft lime glow at the top. */
