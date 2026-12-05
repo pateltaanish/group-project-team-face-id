@@ -136,6 +136,8 @@
     <string name="users_phone_invite">Invite this user\'s phone</string>
     <string name="invite_ready_title">Phone invite ready</string>
     <string name="invite_ready_description">Save this short-lived invite and send it directly to the user. They must also enter their own PIN.</string>
+    <string name="invite_qr_description">On the user’s phone, open BASS, tap Pair as new device and scan this code. It works once and expires in 5 minutes. They then enter their own PIN.</string>
+    <string name="invite_qr_content_description">Phone invite QR code</string>
     <string name="invite_save_action">Save invite file</string>
     <string name="invite_failed">Could not create a phone invite.</string>
 

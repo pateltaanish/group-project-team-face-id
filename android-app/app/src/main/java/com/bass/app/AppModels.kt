@@ -59,6 +59,8 @@ data class CommissioningPrompt(
 data class ExportMaterial(
     val fileName: String,
     val content: String,
+    /** PNG of the invite QR rendered by BASS, shown on screen for the other phone to scan. */
+    val qrPng: ByteArray? = null,
 )
 
 enum class PinPurpose {
