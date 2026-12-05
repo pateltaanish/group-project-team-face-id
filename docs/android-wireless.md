@@ -542,6 +542,16 @@ feedback unavailable. PC reports available simulated controls and simulated
 feedback. `liveness_available` is currently false. The app checks identity and
 API protocol before reading state.
 
+### Battery
+
+In Pi mode the host reads the Waveshare UPS HAT (E) over I2C (address `0x2d`,
+the same registers as `~/UPS_HAT_E/ups.py`) every 2 seconds and returns the
+exact percentage as `battery` in `/api/status`. The Console's Battery card and
+the Pi dashboard show it; it rides in the existing status poll, so it adds no
+requests. If the HAT can't be read three times in a row, `battery` is `null`
+and the phone shows Unknown. Set `BASS_UPS_ENABLED=0` to turn the reader off.
+The phone no longer shows a Signal card.
+
 ### Controller-reported vehicle status
 
 On Pi, authenticated `GET /api/status` additionally returns

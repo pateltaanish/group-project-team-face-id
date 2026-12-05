@@ -187,6 +187,10 @@ def create_app(*, db_module: Any, runtime: Any) -> Flask:
         runtime_status = runtime_impl.status()
         status["ignitionOn"] = runtime_status["ignitionOn"]
         status["runtime"] = runtime_status
+        import ups_battery
+
+        if ups_battery.is_active():
+            status["battery"] = ups_battery.reported_percent()
         return jsonify(status)
 
     @app.get("/api/camera/status")

@@ -106,7 +106,6 @@
     <string name="console_controller_reported">Last state set by BASS. Changes made with the car\'s own buttons, key or fob aren\'t detected.</string>
     <string name="console_controller_unavailable">Controller status is unavailable or stale. Physical position is not confirmed.</string>
     <string name="console_battery">Battery</string>
-    <string name="console_signal">Signal</string>
     <string name="console_unknown">Unknown</string>
     <string name="console_connection_title">Paired device</string>
     <string name="console_camera_source_title">Host camera</string>

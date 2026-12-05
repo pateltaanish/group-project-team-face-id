@@ -12,7 +12,6 @@ internal fun JSONObject.deviceStatus(
         locked = optString("lockState") == "locked",
         ignitionOn = optBoolean("ignitionOn"),
         battery = optionalInt("battery"),
-        signal = optionalInt("signal"),
         online = optBoolean("online", true),
         simulatedActuator =
             runtime?.optBoolean("simulated_actuators", capabilities.simulatedActuator)

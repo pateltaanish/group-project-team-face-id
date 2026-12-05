@@ -186,12 +186,6 @@ private fun StatusMetrics(state: BassState) {
             label = stringResource(R.string.console_battery),
             value = status?.battery?.let { "$it%" } ?: stringResource(R.string.console_unknown),
         )
-        Metric(
-            modifier = Modifier.weight(1f),
-            label = stringResource(R.string.console_signal),
-            value =
-                status?.signal?.let { "$it / 5" } ?: stringResource(R.string.console_unknown),
-        )
     }
 }
 

@@ -141,7 +141,6 @@ data class DeviceStatus(
     val locked: Boolean = true,
     val ignitionOn: Boolean = false,
     val battery: Int? = null,
-    val signal: Int? = null,
     val online: Boolean = true,
     val simulatedActuator: Boolean = false,
     val actuatorControlAvailable: Boolean = false,
