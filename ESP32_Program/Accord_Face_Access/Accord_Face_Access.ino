@@ -1,4 +1,3 @@
-#include <LiquidCrystal.h>
 #include <Preferences.h>
 #include <esp_system.h>
 
@@ -7,7 +6,6 @@
 // Raspberry Pi link:  UART2 (GPIO16 RX / GPIO17 TX)
 // 4 relays:           imitate the car's own lock/key switches
 // HC-SR04 sensor:     Face-auth trigger (person walks up)
-// 1602A LCD:          Status display
 //
 // Relay contacts switch a car wire to that circuit's ground, exactly like a
 // button press or key turn. Car wires go on NO and COM only, never NC.
@@ -21,7 +19,7 @@ HardwareSerial& piLink = Serial2;
 
 // Relay inputs (trigger jumpers on H = active HIGH, 10k pull-down to DC-)
 const int DISARM_RELAY = 26;  // driver WHITE (gray key-cylinder plug)
-const int UNLOCK_RELAY = 27;  // passenger PINK/BLUE (moved from 25, the LCD uses it)
+const int UNLOCK_RELAY = 27;  // passenger PINK/BLUE
 const int LOCK_RELAY   = 32;  // passenger PINK/BLACK
 const int ARM_RELAY    = 33;  // driver WHITE/RED (gray key-cylinder plug)
 const int RELAY_PINS[] = {DISARM_RELAY, UNLOCK_RELAY, LOCK_RELAY, ARM_RELAY};
@@ -33,14 +31,6 @@ const unsigned long LOCK_MS   = 500;
 const unsigned long ARM_MS    = 1000;
 const unsigned long GAP_MS    = 500;
 
-// 1602 LCD in 4-bit parallel mode (RW tied to GND)
-const int LCD_RS = 15;  // moved from 19 (that line was shorted to GND)
-const int LCD_E  = 23;
-const int LCD_D4 = 13;
-const int LCD_D5 = 25;
-const int LCD_D6 = 18;  // moved from 17, now UART2 TX to the Pi
-const int LCD_D7 = 4;
-
 // HC-SR04 ultrasonic sensor (moved off 32/33, now the LOCK/ARM relays).
 // ECHO is 5 V: wire it through a 1k/2k divider. GPIO34 is input-only.
 const int TRIG_PIN = 21;
@@ -49,9 +39,12 @@ const int ECHO_PIN = 34;
 // Pi scans time out after 20 s; give it margin before giving up
 const unsigned long AUTH_TIMEOUT_MS = 30000;
 
-// Presence detection: 20-30 cm is a dead band so it doesn't flicker
-const float PRESENT_CM = 20.0;
-const float GONE_CM = 30.0;
+// Presence detection: someone 20-70 cm away is "present". Beyond 80 cm (or no
+// echo) is "gone"; 70-80 cm is a dead band so it doesn't flicker. Closer than
+// 20 cm neither starts a scan nor counts as leaving.
+const float PRESENT_MIN_CM = 20.0;
+const float PRESENT_MAX_CM = 70.0;
+const float GONE_CM = 80.0;
 const int PRESENCE_READINGS = 3;
 const unsigned long SENSOR_INTERVAL_MS = 100;
 const unsigned long ECHO_TIMEOUT_US = 25000;
@@ -61,8 +54,6 @@ const unsigned long MIN_ECHO_US = 116;
 
 // After a failed result, wait for the person to leave (or this long) before scanning again
 const unsigned long REARM_MS = 10000;
-// How long a result stays on the LCD before going back to "Ready"
-const unsigned long RESULT_SHOW_MS = 3000;
 
 // Bench testing from a laptop. Auth replies are only ever accepted from the Pi.
 const bool ALLOW_USB_COMMANDS = true;
@@ -71,8 +62,6 @@ const bool ALLOW_USB_COMMANDS = true;
 // system never locks or arms this car on its own. SECURE is sent only for a
 // PIN-authorized phone Lock and runs lock + arm. The physical key is unaffected.
 const bool ALLOW_LOCK = false;
-
-LiquidCrystal lcd(LCD_RS, LCD_E, LCD_D4, LCD_D5, LCD_D6, LCD_D7);
 
 // Last completed lock sequence, saved so a reset doesn't forget it. The car
 // gives no feedback, so this is what we last told it, not a measured state.
@@ -119,12 +108,6 @@ bool sensorArmed = true;
 unsigned long disarmedAt = 0;
 bool rearmWhenGoneOnly = false;
 
-// LCD
-bool lcdReady = false;
-char lcdLines[2][17] = {"", ""};
-const char* resultText = nullptr;
-unsigned long resultShownAt = 0;
-
 // Serial line buffers
 const size_t MAX_LINE_LENGTH = 64;
 char piLine[MAX_LINE_LENGTH + 1];
@@ -160,18 +143,6 @@ void setup() {
   digitalWrite(TRIG_PIN, LOW);
   pinMode(ECHO_PIN, INPUT);
 
-  // RS must read HIGH here. LOW means the RS line is shorted to GND:
-  // don't drive into it, and keep the car working without the LCD.
-  pinMode(LCD_RS, INPUT_PULLUP);
-  delay(5);
-  if (digitalRead(LCD_RS) == LOW) {
-    Serial.printf("LCD RS (GPIO%d) reads LOW - shorted to GND, LCD disabled\n", LCD_RS);
-  } else {
-    delay(100);  // let the LCD controller finish its own power-up
-    lcd.begin(16, 2);
-    lcdReady = true;
-  }
-
   report("=== Accord Face Access ===");
   Serial.println("Commands: lock, unlock, stop, status (USB also: disarm, arm)");
   if (!ALLOW_LOCK) {
@@ -180,7 +151,6 @@ void setup() {
   Serial.println("Walking up sends START_AUTH UNLOCK <request_id> to the Pi");
   report(locked ? "Restored state: Locked" : "Restored state: Unlocked");
   sendControllerState(true);
-  updateLcd();
 }
 
 // Status lines go to the Pi (it ignores what it doesn't parse) and the USB log
@@ -294,46 +264,6 @@ void runSequence() {
   }
 }
 
-// ── LCD ──────────────────────────────────────────────────────────────────
-
-// Writes a row padded to 16 characters, only when its text changed
-void lcdWrite(int row, const char* text) {
-  char padded[17];
-  snprintf(padded, sizeof(padded), "%-16.16s", text);
-  if (strcmp(padded, lcdLines[row]) == 0) {
-    return;
-  }
-  strcpy(lcdLines[row], padded);
-  if (lcdReady) {
-    lcd.setCursor(0, row);
-    lcd.print(padded);
-  }
-}
-
-void showResult(const char* text) {
-  resultText = text;
-  resultShownAt = millis();
-}
-
-void updateLcd() {
-  const char* status = "Ready";
-  if (activeSequence == SEQ_ENTRY) {
-    status = "Unlocking...";
-  } else if (activeSequence == SEQ_SECURE) {
-    status = "Locking...";
-  } else if (activeSequence == SEQ_DISARM) {
-    status = "Disarming...";
-  } else if (activeSequence == SEQ_ARM) {
-    status = "Arming...";
-  } else if (authState == WAITING_AUTH) {
-    status = "Scanning...";
-  } else if (resultText != nullptr && millis() - resultShownAt < RESULT_SHOW_MS) {
-    status = resultText;
-  }
-  lcdWrite(0, status);
-  lcdWrite(1, locked ? "Doors: LOCKED" : "Doors: UNLOCKED");
-}
-
 // ── Presence sensor ──────────────────────────────────────────────────────
 
 // Returns distance in cm, or -1 if no valid echo (counts toward "gone").
@@ -376,13 +306,14 @@ void pollSensor() {
   lastSensorRead = millis();
 
   float cm = readDistanceCm();
-  if (cm > 0 && cm <= PRESENT_CM) {
+  if (cm >= PRESENT_MIN_CM && cm <= PRESENT_MAX_CM) {
     farCount = 0;
     if (nearCount < PRESENCE_READINGS) nearCount++;
   } else if (cm < 0 || cm >= GONE_CM) {
     nearCount = 0;
     if (farCount < PRESENCE_READINGS) farCount++;
   } else {
+    // Dead band (70-80 cm) or closer than 20 cm: neither present nor gone
     nearCount = 0;
     farCount = 0;
   }
@@ -437,7 +368,6 @@ void cancelPendingAuth(const char* reason) {
 void expireAuthRequest() {
   cancelPendingAuth("timeout");
   disarmSensor();
-  showResult("Denied");
 }
 
 void createRequestId() {
@@ -459,14 +389,12 @@ void requestAuth() {
   authState = WAITING_AUTH;
   authStartedAt = millis();
   createRequestId();
-  resultText = nullptr;
   sendAuthMessage("START_AUTH UNLOCK", pendingRequestId);
 }
 
-void finishDeniedAuth(const char* lcdText) {
+void finishDeniedAuth() {
   invalidateAuthRequest();
   disarmSensor();
-  showResult(lcdText);
 }
 
 void acceptAuthorizedReply() {
@@ -476,7 +404,6 @@ void acceptAuthorizedReply() {
   invalidateAuthRequest();
   disarmSensor();
   rearmWhenGoneOnly = true;
-  showResult("Welcome");
 }
 
 void handleAuthReply(const char* cmd, const char* requestId) {
@@ -502,11 +429,7 @@ void handleAuthReply(const char* cmd, const char* requestId) {
     acceptAuthorizedReply();
   } else {
     Serial.printf("Access not granted: %s\n", cmd);
-    const char* text = "Error";
-    if (strcmp(cmd, "UNAUTHORIZED") == 0) text = "Access denied";
-    else if (strcmp(cmd, "DENIED") == 0) text = "Denied";
-    else if (strcmp(cmd, "BUSY") == 0) text = "Busy";
-    finishDeniedAuth(text);
+    finishDeniedAuth();
   }
 }
 
@@ -665,5 +588,4 @@ void loop() {
   }
   pollSensor();
   checkAuthTimeout();
-  updateLcd();
 }

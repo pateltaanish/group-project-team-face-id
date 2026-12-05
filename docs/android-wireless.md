@@ -400,17 +400,27 @@ identity discards the pending action. Five incorrect attempts impose a
 server-side 60-second cooldown. Administrator actions are hidden from ordinary
 users and remain enforced by the host if a client calls the API directly.
 
-Returning to the paired Android app asks for that account's PIN before loading
-the dashboard. No username is needed. The host checks the PIN against the
-account bound to that phone's credential at `POST /api/session-login`; it does
-not issue an operation grant. Incorrect PINs share the existing account cooldown.
-Temporary connection failures and cancelled PIN entry preserve the pairing for
-retry. A successful first pairing already verifies PIN and enters directly.
-Completed login does not retain the PIN or bypass sensitive-action verification.
+When signed out, the Android app opens on a start page with two options:
+**Log in as existing user** and **Pair as new device**. Login asks for a
+username and the account's 6-digit PIN, and works only on a phone that is
+already paired: the username must match the account this phone is paired to
+(case does not matter), then the host checks the PIN against the account bound
+to that phone's credential at `POST /api/session-login`. It does not issue an
+operation grant. Incorrect PINs share the existing account cooldown. An
+unpaired phone that chooses Login is told to pair first, and a paired phone
+that chooses Pair is told to forget the phone first. Pairing itself (scan the
+QR, set the name and PIN) is unchanged, and a successful first pairing enters
+directly. Completed login does not retain the PIN or bypass sensitive-action
+verification. Leaving the app, or a dropped connection, returns to the login
+page.
+
+**Log out** (top right in the app) ends the session and returns to the start
+page; the pairing is kept, so the user logs back in with username and PIN. The
+host keeps no login state for phones, so logout needs no host call.
 
 Installations saved under the earlier shared-key format must install the new APK,
-scan a new invitation QR, and complete PIN verification. **Sign out** clears that
-phone's saved pairing and account selection; using it again requires pairing.
+scan a new invitation QR, and complete PIN verification. **Forget this phone**
+clears that phone's saved pairing and account selection; using it again requires pairing.
 It does not revoke the host's credential record or remove backend users, face
 templates, PIN verifiers, other phones, or the fixed QR. An administrator can
 separately revoke a phone from the device list.

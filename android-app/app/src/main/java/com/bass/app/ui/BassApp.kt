@@ -39,17 +39,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bass.app.AppViewModel
+import com.bass.app.AuthScreen
 import com.bass.app.BassState
+import com.bass.app.CaptureFlow
 import com.bass.app.ConnectionPhase
 import com.bass.app.R
 import com.bass.app.Tab
+import com.bass.app.ui.screens.AlreadyPairedScreen
 import com.bass.app.ui.screens.ConsoleScreen
 import com.bass.app.ui.screens.CommissioningScreen
+import com.bass.app.ui.screens.LoginScreen
 import com.bass.app.ui.screens.LogsScreen
 import com.bass.app.ui.screens.PairingScreen
 import com.bass.app.ui.screens.PairingCredentialsScreen
 import com.bass.app.ui.screens.PinScreen
 import com.bass.app.ui.screens.SettingsScreen
+import com.bass.app.ui.screens.StartScreen
 import com.bass.app.ui.screens.UsersScreen
 import com.bass.app.ui.theme.BassTheme
 
@@ -94,7 +99,17 @@ fun BassApp(viewModel: AppViewModel) {
                 state.phase == ConnectionPhase.CONNECTED -> {
                     ConnectedApp(state = state, viewModel = viewModel)
                 }
-                else -> PairingScreen(state = state, viewModel = viewModel)
+                state.authScreen == AuthScreen.LOGIN ->
+                    LoginScreen(state = state, viewModel = viewModel)
+                state.authScreen == AuthScreen.PAIR -> {
+                    val pairedUserName = state.pairedUserName
+                    if (pairedUserName != null && state.captureFlow != CaptureFlow.QR) {
+                        AlreadyPairedScreen(pairedUserName = pairedUserName, viewModel = viewModel)
+                    } else {
+                        PairingScreen(state = state, viewModel = viewModel)
+                    }
+                }
+                else -> StartScreen(viewModel = viewModel)
             }
         }
 
@@ -195,7 +210,7 @@ private fun ConnectedApp(
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppHeader(state = state) },
+        topBar = { AppHeader(state = state, onLogout = viewModel::logout) },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(
@@ -260,6 +275,7 @@ private fun ConnectedApp(
 @Composable
 private fun AppHeader(
     state: BassState,
+    onLogout: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -286,6 +302,21 @@ private fun AppHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                state.identity?.user?.name?.let { name ->
+                    Text(
+                        text = name,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                TextButton(
+                    enabled = !state.busy,
+                    onClick = onLogout,
+                ) {
+                    Text(stringResource(R.string.action_log_out))
+                }
             }
         }
     }

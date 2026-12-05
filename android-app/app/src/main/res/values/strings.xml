@@ -14,7 +14,7 @@
     <string name="action_close">Close</string>
     <string name="action_remove">Remove</string>
     <string name="action_pair">Scan device QR code</string>
-    <string name="action_forget_device">Sign out</string>
+    <string name="action_forget_device">Forget this phone</string>
     <string name="action_cancel_scan">Cancel scan</string>
     <string name="action_enroll_face">Enroll face</string>
     <string name="action_replace_face">Replace face</string>
@@ -22,9 +22,30 @@
     <string name="action_reset">Reset</string>
     <string name="action_save">Save</string>
 
-    <string name="forget_device_title">Sign out on this phone?</string>
+    <string name="forget_device_title">Forget this phone?</string>
     <string name="forget_device_description">Removes this phone’s saved account and pairing. It does not revoke the phone on BASS; use Users to revoke it.</string>
     <string name="forget_device_clear_failed">Could not remove this phone’s saved pairing. Try again.</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_log_out">Log out</string>
+
+    <string name="start_title">Welcome to BASS</string>
+    <string name="start_description">Log in with the account on this phone, or pair this phone with BASS.</string>
+    <string name="start_login">Log in as existing user</string>
+    <string name="start_pair">Pair as new device</string>
+
+    <string name="login_title">Log in</string>
+    <string name="login_username">Username</string>
+    <string name="login_pin">PIN</string>
+    <string name="login_pin_hint">Your 6-digit BASS PIN</string>
+    <string name="login_action">Log in</string>
+    <string name="login_connecting">Connecting to BASS…</string>
+    <string name="login_invalid">Incorrect username or PIN.</string>
+    <string name="login_pin_invalid">Enter your 6-digit PIN.</string>
+    <string name="login_not_paired">This phone isn’t paired yet. Go back and choose Pair as new device.</string>
+
+    <string name="pair_already_title">This phone is already paired</string>
+    <string name="pair_already_description">This phone is paired to %1$s. Log in instead, or forget this phone first to pair it again.</string>
 
     <string name="pair_title">Pair your BASS device</string>
     <string name="pair_permission_denied">Camera permission denied. Allow it in Android Settings to scan a QR code.</string>

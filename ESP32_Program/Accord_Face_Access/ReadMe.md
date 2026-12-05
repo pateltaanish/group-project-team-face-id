@@ -31,16 +31,10 @@ external PSU, not from the Pi.
 Trigger jumpers on **H**. 10 kΩ pull-down from each IN to DC−. **NC stays
 empty on every relay.**
 
-### LCD and HC-SR04 (moved for the relays and UART)
+### HC-SR04 (moved for the relays and UART)
 
 | ESP32 | Connection | Change from the motor firmware |
 |---|---|---|
-| GPIO15 | LCD RS | — |
-| GPIO23 | LCD E | — |
-| GPIO13 | LCD D4 | — |
-| GPIO25 | LCD D5 | — |
-| GPIO18 | LCD D6 | Was GPIO17 (now UART2 TX) |
-| GPIO4 | LCD D7 | — |
 | GPIO21 | HC-SR04 TRIG | Was GPIO32 (now LOCK relay) |
 | GPIO34 | HC-SR04 ECHO through 1k/2k divider | Was GPIO33 (now ARM relay) |
 
@@ -108,7 +102,7 @@ every 3 s (polls are not echoed to USB). It is the state **our system last
 commanded**: locking or unlocking with the car's own door buttons, key or fob
 is not detected, so the phone can be wrong until BASS next locks or unlocks.
 
-Sequences don't block: the sensor, LCD and serial keep running. The newest
+Sequences don't block: the sensor and serial keep running. The newest
 command replaces a running sequence instead of replying `BUSY`. The Pi sends
 `STOP` then `LOCK` back to back, and a compensating `LOCK` straight after a
 failed unlock, and neither may be dropped.
@@ -123,16 +117,17 @@ arms, and the Pi sends it only for a phone Lock.
 
 | Event | Result |
 |---|---|
-| Person ≤ 20 cm for 3 readings | `START_AUTH UNLOCK`, LCD `Scanning...` |
-| Authorized | ENTRY, LCD `Welcome`; no new scan until the person walks away |
-| Not authorized / no reply in 30 s | LCD `Access denied` / `Denied`; rescan after they leave or 10 s |
+| Person 20–70 cm away for 3 readings | `START_AUTH UNLOCK` |
+| Person gone | Over 80 cm or no echo for 3 readings. 70–80 cm is a dead band; closer than 20 cm neither starts a scan nor counts as leaving |
+| Authorized | ENTRY; no new scan until the person walks away |
+| Not authorized / no reply in 30 s | Rescan after they leave or 10 s |
 | No valid echo | No echo within 25 ms or an echo shorter than ~2 cm (116 µs): counts as nobody there. GPIO34 has no internal pull-down, so keep the divider's 2 kΩ to GND at the ESP32; then an unplugged sensor reads LOW instead of triggering scans from noise |
 
 Every walk-up asks for an unlock because the car gives no lock feedback.
-Disarming and unlocking an already-open car is harmless. Line 2 of the LCD
-shows the last completed sequence (`Doors: LOCKED` / `Doors: UNLOCKED`). The
-ESP32 saves it in flash, but it is what the ESP32 last told the car, not a
-measured state.
+Disarming and unlocking an already-open car is harmless. The ESP32 saves the
+last completed sequence (locked or unlocked) in flash and reports it in
+`STATE`, but it is what the ESP32 last told the car, not a measured state.
+There is no LCD on this build.
 
 ## USB Serial Monitor (bench testing)
 

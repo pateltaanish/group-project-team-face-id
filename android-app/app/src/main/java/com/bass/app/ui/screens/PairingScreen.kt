@@ -2,6 +2,7 @@ package com.bass.app.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,16 @@ fun PairingScreen(
     val hasCameraPermission =
         ContextCompat.checkSelfPermission(context, cameraPermission) ==
             PackageManager.PERMISSION_GRANTED
+
+    val pairingBusy =
+        state.busy ||
+            state.phase == ConnectionPhase.DISCOVERING ||
+            state.phase == ConnectionPhase.CONNECTING
+    // Back from the scanner closes the scanner; otherwise it returns to the start page.
+    BackHandler(enabled = !pairingBusy) {
+        if (state.captureFlow == CaptureFlow.QR) viewModel.cancelActiveSession()
+        else viewModel.backToStart()
+    }
 
     fun startPairing() {
         cameraError = null
@@ -208,6 +219,14 @@ fun PairingScreen(
                 onForget = viewModel::requestForgetDevice,
                 onImport = { documentLauncher.launch(arrayOf("application/json", "text/plain")) },
             )
+            if (!pairingBusy && state.captureFlow != CaptureFlow.QR) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = viewModel::backToStart,
+                ) {
+                    Text(stringResource(R.string.action_back))
+                }
+            }
         }
     }
 }

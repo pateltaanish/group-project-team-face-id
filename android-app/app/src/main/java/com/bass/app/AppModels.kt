@@ -20,6 +20,13 @@ enum class ConnectionPhase {
     ERROR,
 }
 
+/** Which page the signed-out app shows: the two-option start page, the login form, or pairing. */
+enum class AuthScreen {
+    CHOOSE,
+    LOGIN,
+    PAIR,
+}
+
 enum class CaptureFlow {
     NONE,
     QR,
@@ -249,6 +256,10 @@ data class BassState(
     val promptCountdown: Int? = null,
     val error: String? = null,
     val selectedTab: Tab = Tab.CONSOLE,
+    val authScreen: AuthScreen = AuthScreen.CHOOSE,
+    val loginError: String? = null,
+    /** Account this phone is paired to, or null if it has no pairing. */
+    val pairedUserName: String? = null,
 )
 
 internal val BassState.canControlActuators: Boolean
