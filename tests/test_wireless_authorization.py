@@ -109,7 +109,7 @@ class WirelessAuthorizationTests(unittest.TestCase):
         self.assertEqual(logs.status_code, 200)
         log_types = {row["type"] for row in logs.json}
         self.assertIn("regular_scope", log_types)
-        self.assertNotIn("admin_scope", log_types)
+        self.assertIn("admin_scope", log_types)
         self.assertEqual(self.client.get("/api/settings", headers=headers).status_code, 200)
         self.assertEqual(self.client.post("/api/enroll/start", json={"name": "Regular"},
                                          headers=headers).status_code, 400)

@@ -431,8 +431,8 @@ face-enrollment state and face-access state. Ordinary users may start or replace
 host-camera enrollment only for themselves after a fresh PIN check.
 Administrators can add name/PIN accounts, enroll permitted accounts, issue
 invitations and revoke phones. The owner alone can replace the one ordinary
-administrator. Ordinary users still receive only their own logs; ordinary
-administrators receive logs excluding owner involvement.
+administrator. Every role receives the same full log the owner sees, including
+raw details and legacy entries.
 
 Vehicle operations are available only through the trusted local dashboard.
 Production face capture uses Pi; PC webcam and simulated actuators are explicitly
@@ -878,10 +878,10 @@ credentials, schema, or data.
 Authorization adds tables and audit actor columns to the existing SQLite
 database; it does not replace face templates or create a second database.
 `auth_logs.actor_user_id` and `actor_kind` are additive schema changes. Existing
-unattributed logs are classified `legacy` and shown only to the owner. SQL
-filters trustworthy actor/subject rows before the log limit; non-owner API
-details are safe summaries. Readable log projection fields do not add a database
-column or migration; raw stored detail and existing visibility rules remain.
+unattributed logs are classified `legacy`. The log API returns the newest 80
+entries, unfiltered and with full details, to every role. Readable log
+projection fields do not add a database column or migration; raw stored detail
+remains.
 The Pi installer runs the existing additive migration before starting the service.
 
 ### September 19, 2026 staged migration (historical)
