@@ -340,8 +340,6 @@ void updateLcd() {
 // GPIO34 has no internal pull-down: keep the divider's 2k to GND at the ESP32
 // so an unplugged sensor reads LOW instead of floating.
 float readDistanceCm() {
-  // A working sensor idles ECHO LOW; HIGH before triggering means a bad or floating line
-  if (digitalRead(ECHO_PIN) == HIGH) return -1;
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(2);
   digitalWrite(TRIG_PIN, HIGH);

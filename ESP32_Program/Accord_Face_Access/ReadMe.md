@@ -126,7 +126,7 @@ arms, and the Pi sends it only for a phone Lock.
 | Person ≤ 20 cm for 3 readings | `START_AUTH UNLOCK`, LCD `Scanning...` |
 | Authorized | ENTRY, LCD `Welcome`; no new scan until the person walks away |
 | Not authorized / no reply in 30 s | LCD `Access denied` / `Denied`; rescan after they leave or 10 s |
-| No valid echo | No echo within 25 ms, an echo shorter than ~2 cm (116 µs), or ECHO already HIGH before the trigger: counts as nobody there. GPIO34 has no internal pull-down, so keep the divider's 2 kΩ to GND at the ESP32; then an unplugged sensor reads LOW instead of triggering scans from noise |
+| No valid echo | No echo within 25 ms or an echo shorter than ~2 cm (116 µs): counts as nobody there. GPIO34 has no internal pull-down, so keep the divider's 2 kΩ to GND at the ESP32; then an unplugged sensor reads LOW instead of triggering scans from noise |
 
 Every walk-up asks for an unlock because the car gives no lock feedback.
 Disarming and unlocking an already-open car is harmless. Line 2 of the LCD
