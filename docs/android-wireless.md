@@ -400,17 +400,27 @@ identity discards the pending action. Five incorrect attempts impose a
 server-side 60-second cooldown. Administrator actions are hidden from ordinary
 users and remain enforced by the host if a client calls the API directly.
 
-Returning to the paired Android app asks for that account's PIN before loading
-the dashboard. No username is needed. The host checks the PIN against the
-account bound to that phone's credential at `POST /api/session-login`; it does
-not issue an operation grant. Incorrect PINs share the existing account cooldown.
-Temporary connection failures and cancelled PIN entry preserve the pairing for
-retry. A successful first pairing already verifies PIN and enters directly.
-Completed login does not retain the PIN or bypass sensitive-action verification.
+When signed out, the Android app opens on a start page with two options:
+**Log in as existing user** and **Pair as new device**. Login asks for a
+username and the account's 6-digit PIN, and works only on a phone that is
+already paired: the username must match the account this phone is paired to
+(case does not matter), then the host checks the PIN against the account bound
+to that phone's credential at `POST /api/session-login`. It does not issue an
+operation grant. Incorrect PINs share the existing account cooldown. An
+unpaired phone that chooses Login is told to pair first, and a paired phone
+that chooses Pair is told to forget the phone first. Pairing itself (scan the
+QR, set the name and PIN) is unchanged, and a successful first pairing enters
+directly. Completed login does not retain the PIN or bypass sensitive-action
+verification. Leaving the app, or a dropped connection, returns to the login
+page.
+
+**Log out** (top right in the app) ends the session and returns to the start
+page; the pairing is kept, so the user logs back in with username and PIN. The
+host keeps no login state for phones, so logout needs no host call.
 
 Installations saved under the earlier shared-key format must install the new APK,
-scan a new invitation QR, and complete PIN verification. **Sign out** clears that
-phone's saved pairing and account selection; using it again requires pairing.
+scan a new invitation QR, and complete PIN verification. **Forget this phone**
+clears that phone's saved pairing and account selection; using it again requires pairing.
 It does not revoke the host's credential record or remove backend users, face
 templates, PIN verifiers, other phones, or the fixed QR. An administrator can
 separately revoke a phone from the device list.
@@ -421,8 +431,8 @@ face-enrollment state and face-access state. Ordinary users may start or replace
 host-camera enrollment only for themselves after a fresh PIN check.
 Administrators can add name/PIN accounts, enroll permitted accounts, issue
 invitations and revoke phones. The owner alone can replace the one ordinary
-administrator. Ordinary users still receive only their own logs; ordinary
-administrators receive logs excluding owner involvement.
+administrator. Every role receives the same full log the owner sees, including
+raw details and legacy entries.
 
 Vehicle operations are available only through the trusted local dashboard.
 Production face capture uses Pi; PC webcam and simulated actuators are explicitly
@@ -532,6 +542,16 @@ feedback unavailable. PC reports available simulated controls and simulated
 feedback. `liveness_available` is currently false. The app checks identity and
 API protocol before reading state.
 
+### Battery
+
+In Pi mode the host reads the Waveshare UPS HAT (E) over I2C (address `0x2d`,
+the same registers as `~/UPS_HAT_E/ups.py`) every 2 seconds and returns the
+exact percentage as `battery` in `/api/status`. The Console's Battery card and
+the Pi dashboard show it; it rides in the existing status poll, so it adds no
+requests. If the HAT can't be read three times in a row, `battery` is `null`
+and the phone shows Unknown. Set `BASS_UPS_ENABLED=0` to turn the reader off.
+The phone no longer shows a Signal card.
+
 ### Controller-reported vehicle status
 
 On Pi, authenticated `GET /api/status` additionally returns
@@ -563,6 +583,12 @@ messages and `AUTH_ACK` retain their existing meanings. Reports are scoped to
 the current serial connection and discarded when it closes. Older firmware
 without this extension produces unknown controller status, not a fallback to
 the last host command. See the [firmware protocol](../ESP32_Program/ReadMe.md#serial-protocol).
+
+The Accord relay firmware (`ESP32_Program/Accord_Face_Access`) sends the same
+`STATE 1 <LOCK> OFF` line (ignition is always `OFF`). The car gives no lock
+feedback, so it reports the state our system last commanded: locks or unlocks
+made with the car's own door buttons, key or fob are not detected. The phone
+caption says so ("Last state set by BASS…").
 
 Android shows fresh controller reports on Pi. While connected it refreshes
 `/api/status` about every 1.5 seconds and the full snapshot (users, faces,
@@ -614,7 +640,12 @@ Clients cannot submit an authoritative verification result.
 
 `POST /api/scan/start` starts host-camera unlock or same-person ignition
 verification through the local dashboard after a matching operation grant.
-Phone credentials cannot request vehicle controls or their operation grants. `POST /api/unlock` is retired
+Phone credentials cannot request vehicle controls or their operation grants,
+except **Lock**: any paired user may request a `device.lock` grant with their
+PIN and call `POST /api/lock` from the Console tab. On a vehicle started with
+`ESP32_LOCK_ENABLED=0` (the Accord) this is the only lock the system issues;
+the Pi sends `STOP` + `SECURE` (lock doors and arm the alarm), while the host
+dashboard Lock returns 409. `POST /api/unlock` is retired
 and returns 410. Poll `/api/scan/status` for the result. Client/phone
 verification sources and `/api/scan/sample` uploads are rejected. Legacy
 `pi_camera` request values remain compatible with the backend camera route.
@@ -753,8 +784,10 @@ Liveness/PAD is maintained separately and its existing policy is unchanged.
   Check all setting bounds, Reset without saving, PIN cancellation, successful
   Save, preservation of drafts on Refresh, and tab removal after demotion.
   Confirm Refresh is reachable above navigation with both Android navigation
-  modes. No lock/unlock/ignition/reset controls are offered on phones; those API
-  calls remain denied at the host.
+  modes.
+- Phones also have a PIN-protected **Lock** button on the Console tab (shown when
+  the host reports `phone_lock_available`). No unlock/ignition/reset controls are
+  offered on phones; those API calls remain denied at the host.
 - Exercise local-dashboard vehicle behavior on Pi and PC development separately.
   PC results remain simulated; Pi command delivery does not confirm motor position.
   Face success remains dependent on the separately maintained liveness policy.
@@ -855,10 +888,10 @@ credentials, schema, or data.
 Authorization adds tables and audit actor columns to the existing SQLite
 database; it does not replace face templates or create a second database.
 `auth_logs.actor_user_id` and `actor_kind` are additive schema changes. Existing
-unattributed logs are classified `legacy` and shown only to the owner. SQL
-filters trustworthy actor/subject rows before the log limit; non-owner API
-details are safe summaries. Readable log projection fields do not add a database
-column or migration; raw stored detail and existing visibility rules remain.
+unattributed logs are classified `legacy`. The log API returns the newest 80
+entries, unfiltered and with full details, to every role. Readable log
+projection fields do not add a database column or migration; raw stored detail
+remains.
 The Pi installer runs the existing additive migration before starting the service.
 
 ### September 19, 2026 staged migration (historical)

@@ -269,35 +269,12 @@ def _result_ok(result: str) -> bool:
 
 
 def list_logs_for_ui(limit: int = 80, *, principal=None):
-    where = ""
-    params = []
+    # Every role sees the full log, exactly as the owner does. `principal` is
+    # kept so callers need not change, but it no longer filters anything.
     with get_conn() as conn:
-        if principal is not None and not getattr(principal, "is_owner", False):
-            user_id = getattr(principal, "user_id", None)
-            if not user_id:
-                return []
-            if getattr(principal, "is_admin", False):
-                owner = conn.execute(
-                    "SELECT owner_user_id FROM commissioning_state "
-                    "WHERE id=1 AND ownership='claimed'"
-                ).fetchone()
-                owner_id = owner["owner_user_id"] if owner else None
-                where = (
-                    "WHERE actor_kind != 'legacy' "
-                    "AND (? IS NULL OR actor_user_id IS NULL OR actor_user_id != ?) "
-                    "AND (? IS NULL OR user_id IS NULL OR user_id != ?) "
-                )
-                params.extend((owner_id, owner_id, owner_id, owner_id))
-            else:
-                where = (
-                    "WHERE actor_kind != 'legacy' "
-                    "AND (actor_user_id = ? OR user_id = ?) "
-                )
-                params.extend((user_id, user_id))
-
         rows = conn.execute(
-            f"SELECT * FROM auth_logs {where}ORDER BY ts DESC LIMIT ?",
-            (*params, limit),
+            "SELECT * FROM auth_logs ORDER BY ts DESC LIMIT ?",
+            (limit,),
         ).fetchall()
         referenced_user_ids = {
             user_id
@@ -320,8 +297,6 @@ def list_logs_for_ui(limit: int = 80, *, principal=None):
         if ts < 10_000_000_000:
             ts = ts * 1000
         detail = row["detail"] or ""
-        if principal is not None and not getattr(principal, "is_owner", False):
-            detail = f"{row['stage']}: {row['result']}"
         display = format_event(
             row["stage"],
             row["result"],

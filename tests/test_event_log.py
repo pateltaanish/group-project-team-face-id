@@ -224,36 +224,15 @@ class EventLogScopeTests(unittest.TestCase):
             },
         )
 
-    def test_admin_excludes_owner_and_legacy_events(self):
-        logs = db_api.list_logs_for_ui(
-            principal=self._principal("admin", admin=True),
+    def test_admin_and_ordinary_user_see_the_owner_view(self):
+        owner_view = db_api.list_logs_for_ui(
+            principal=self._principal("owner", owner=True),
         )
-
-        self.assertEqual(
-            {row["id"] for row in logs},
-            {
-                "admin-event",
-                "ada-actor",
-                "ada-subject",
-                "bob-event",
-                "system-event",
-            },
-        )
-        for row in logs:
-            self.assertEqual(row["detail"], "settings: ok")
-
-    def test_ordinary_user_sees_only_their_nonlegacy_events(self):
-        logs = db_api.list_logs_for_ui(principal=self._principal("ada"))
-
-        self.assertEqual(
-            {row["id"] for row in logs},
-            {"ada-actor", "ada-subject"},
-        )
-        subject_event = next(
-            row for row in logs if row["id"] == "ada-subject"
-        )
-        self.assertEqual(subject_event["summary"], "Admin: settings updated.")
-        self.assertEqual(subject_event["detail"], "settings: ok")
+        for principal in (
+            self._principal("admin", admin=True),
+            self._principal("ada"),
+        ):
+            self.assertEqual(db_api.list_logs_for_ui(principal=principal), owner_view)
 
 
 if __name__ == "__main__":

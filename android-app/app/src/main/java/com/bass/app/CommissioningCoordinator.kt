@@ -89,7 +89,21 @@ internal fun pairingInviteMaterial(
     return ExportMaterial(
         "bass-invite-$targetUserId.json",
         JSONObject(rawPayload).put("expires_in", expiresIn).toString(2),
+        inviteQrPng(response.optString("qr_image")),
     )
+}
+
+private const val PNG_DATA_URL_PREFIX = "data:image/png;base64,"
+private const val MAX_INVITE_QR_BYTES = 512 * 1024
+
+/** Decodes the host-rendered invite QR; returns null if it is missing or malformed. */
+private fun inviteQrPng(dataUrl: String): ByteArray? {
+    if (!dataUrl.startsWith(PNG_DATA_URL_PREFIX)) return null
+    val png =
+        runCatching {
+            java.util.Base64.getDecoder().decode(dataUrl.substring(PNG_DATA_URL_PREFIX.length))
+        }.getOrNull() ?: return null
+    return png.takeIf { it.size in 1..MAX_INVITE_QR_BYTES }
 }
 
 private fun PendingCommissioning.recoveryExport(): ExportMaterial? {

@@ -14,7 +14,7 @@
     <string name="action_close">Close</string>
     <string name="action_remove">Remove</string>
     <string name="action_pair">Scan device QR code</string>
-    <string name="action_forget_device">Sign out</string>
+    <string name="action_forget_device">Forget this phone</string>
     <string name="action_cancel_scan">Cancel scan</string>
     <string name="action_enroll_face">Enroll face</string>
     <string name="action_replace_face">Replace face</string>
@@ -22,9 +22,30 @@
     <string name="action_reset">Reset</string>
     <string name="action_save">Save</string>
 
-    <string name="forget_device_title">Sign out on this phone?</string>
+    <string name="forget_device_title">Forget this phone?</string>
     <string name="forget_device_description">Removes this phone’s saved account and pairing. It does not revoke the phone on BASS; use Users to revoke it.</string>
     <string name="forget_device_clear_failed">Could not remove this phone’s saved pairing. Try again.</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_log_out">Log out</string>
+
+    <string name="start_title">Welcome to BASS</string>
+    <string name="start_description">Log in with the account on this phone, or pair this phone with BASS.</string>
+    <string name="start_login">Log in as existing user</string>
+    <string name="start_pair">Pair as new device</string>
+
+    <string name="login_title">Log in</string>
+    <string name="login_username">Username</string>
+    <string name="login_pin">PIN</string>
+    <string name="login_pin_hint">Your 6-digit BASS PIN</string>
+    <string name="login_action">Log in</string>
+    <string name="login_connecting">Connecting to BASS…</string>
+    <string name="login_invalid">Incorrect username or PIN.</string>
+    <string name="login_pin_invalid">Enter your 6-digit PIN.</string>
+    <string name="login_not_paired">This phone isn’t paired yet. Go back and choose Pair as new device.</string>
+
+    <string name="pair_already_title">This phone is already paired</string>
+    <string name="pair_already_description">This phone is paired to %1$s. Log in instead, or forget this phone first to pair it again.</string>
 
     <string name="pair_title">Pair your BASS device</string>
     <string name="pair_permission_denied">Camera permission denied. Allow it in Android Settings to scan a QR code.</string>
@@ -79,11 +100,12 @@
     <string name="status_enrolled">Enrolled</string>
     <string name="status_not_enrolled">No face template</string>
     <string name="console_current_state">Current state</string>
-    <string name="console_host_controls_only">Vehicle controls are available only on the trusted host.</string>
-    <string name="console_controller_reported">Controller-reported state. Physical position is not confirmed.</string>
+    <string name="console_host_controls_only">Other vehicle controls are available only on the trusted host.</string>
+    <string name="console_lock">Lock</string>
+    <string name="console_lock_hint">Locks the doors and arms the alarm. Your PIN is required.</string>
+    <string name="console_controller_reported">Last state set by BASS. Changes made with the car\'s own buttons, key or fob aren\'t detected.</string>
     <string name="console_controller_unavailable">Controller status is unavailable or stale. Physical position is not confirmed.</string>
     <string name="console_battery">Battery</string>
-    <string name="console_signal">Signal</string>
     <string name="console_unknown">Unknown</string>
     <string name="console_connection_title">Paired device</string>
     <string name="console_camera_source_title">Host camera</string>
@@ -113,6 +135,8 @@
     <string name="users_phone_invite">Invite this user\'s phone</string>
     <string name="invite_ready_title">Phone invite ready</string>
     <string name="invite_ready_description">Save this short-lived invite and send it directly to the user. They must also enter their own PIN.</string>
+    <string name="invite_qr_description">On the user’s phone, open BASS, tap Pair as new device and scan this code. It works once and expires in 5 minutes. They then enter their own PIN.</string>
+    <string name="invite_qr_content_description">Phone invite QR code</string>
     <string name="invite_save_action">Save invite file</string>
     <string name="invite_failed">Could not create a phone invite.</string>
 

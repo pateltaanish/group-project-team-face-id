@@ -123,9 +123,8 @@ physical hardware acceptance are **NOT RUN**.
 - Phones expose Status, Users and Logs. Ordinary users see their own records;
   administrators manage non-Owner accounts; the Owner manages all. Regular
   administrators cannot alter the Owner's account, PIN, face, access or phones.
-- Log filtering happens before limits. Regular administrators cannot see Owner
-  actors or subjects; unattributed legacy logs remain Owner-only. Non-Owner
-  responses use safe summaries rather than raw internal detail.
+- Logs are not filtered by role: every account sees the full log, with raw
+  details and legacy entries, exactly as the Owner does.
 - Account creation saves name/PIN separately from face enrollment. Administrators
   select an existing account and authorize host-camera capture. Cancellation or
   failure retains the account and any previous face template. Uploaded face

@@ -49,6 +49,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var promptJob: Job? = null
     private var foreground = false
     private var sessionLoginVerified = false
+    /** PIN typed on the login page, held only until the session-login request is sent. */
+    private var pendingLoginPin: CharArray? = null
     private var commissioningSubmittedThisForeground = false
     private var session: ActiveSession? = null
     private val snapshotMutex = Mutex()
@@ -98,6 +100,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     stored.pendingEnrollments.lastOrNull { it.belongsTo(pairing) }
                 }
                 pendingEnrollmentJournalScope = stored.enrollmentJournalScope
+                mutableState.update {
+                    it.copy(
+                        pairedUserName = owner?.identity?.user?.name,
+                        authScreen =
+                            if (stored.pendingCommissioning != null) AuthScreen.PAIR
+                            else it.authScreen,
+                    )
+                }
                 if (owner != null) {
                     mutableState.update {
                         it.copy(
@@ -131,8 +141,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onForeground() {
         foreground = true
-        if (pairing != null || pendingPairing != null || pendingCommissioning != null) {
+        if (pendingPairing != null || pendingCommissioning != null) {
+            // Finish an interrupted pairing; it ends on the login page.
             retryConnection()
+        } else if (pairing != null) {
+            // Signing in waits for the user on the login page.
+            mutableState.update {
+                it.copy(
+                    phase = ConnectionPhase.SIGN_IN_REQUIRED,
+                    pairedUserName = pairing?.identity?.user?.name,
+                )
+            }
         }
     }
 
@@ -157,6 +176,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             pairingExchangeStarted && pendingPairing == null && pendingCommissioning == null
         foreground = false
         sessionLoginVerified = false
+        clearPendingLoginPin()
         commissioningSubmittedThisForeground = false
         pinProtection.cancel()
         pendingPairingQr = null
@@ -176,7 +196,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     text(R.string.core_pairing_exchange_uncertain).takeIf {
                         exchangeWasInterrupted
                     },
-            ).copy(inviteMaterial = null)
+            ).copy(
+                inviteMaterial = null,
+                authScreen =
+                    if (pairing != null || pendingPairing != null) AuthScreen.LOGIN
+                    else it.authScreen,
+            )
         }
         clearNewUserDraft()
     }
@@ -248,9 +273,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 BassState(
                     pairingCredentialsRequired = true,
                     pairingInviteReady = invitation != null,
+                    authScreen = AuthScreen.PAIR,
                 )
             } else {
-                BassState(commissioningPrompt = CommissioningPrompt(parsed.purpose))
+                BassState(
+                    commissioningPrompt = CommissioningPrompt(parsed.purpose),
+                    authScreen = AuthScreen.PAIR,
+                )
             }
     }
 
@@ -520,7 +549,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         pendingPairingQr = null
         pendingPairingInviteToken = ""
         pairingScanGeneration = null
-        mutableState.value = BassState()
+        mutableState.value = BassState(authScreen = AuthScreen.PAIR)
     }
 
     fun requestForgetDevice() {
@@ -606,6 +635,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update {
             it.copy(
                 exportMaterial = stored.exportMaterial,
+                pairedUserName = (stored.pending ?: stored.active)?.identity?.user?.name,
             )
         }
         if (stored.pendingCommissioning != null) {
@@ -738,59 +768,182 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         epoch: Long,
         onAuthenticated: () -> Unit,
     ) {
-        if (!isCurrentConnection(connected, epoch)) return
+        val pin = pendingLoginPin
+        pendingLoginPin = null
+        if (!isCurrentConnection(connected, epoch)) {
+            pin?.fill('\u0000')
+            return
+        }
+        if (pin == null) {
+            // Nothing typed yet (e.g. a dropped connection): ask on the login page.
+            showLoginPage(null)
+            return
+        }
+        mutableState.update {
+            it.copy(
+                phase = ConnectionPhase.CONNECTING,
+                busy = true,
+                error = null,
+                loginError = null,
+            )
+        }
+        connectionJob =
+            viewModelScope.launch {
+                try {
+                    val identity =
+                        DeviceAuth.sessionLogin(
+                            connected.api,
+                            pin,
+                            connected.pairing.identity,
+                        )
+                    if (
+                        isCurrentConnection(connected, epoch) &&
+                            identity.deviceId == connected.pairing.identity.deviceId
+                    ) {
+                        sessionLoginVerified = true
+                        onAuthenticated()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (isCurrentConnection(connected, epoch)) {
+                        val message =
+                            if (error is ApiException && error.errorCode == "invalid_credentials") {
+                                text(R.string.login_invalid)
+                            } else {
+                                errorText(error, R.string.core_operation_failed)
+                            }
+                        showLoginPage(message)
+                    }
+                } finally {
+                    pin.fill('\u0000')
+                }
+            }
+    }
+
+    /** Closes the connection and shows the login page, optionally with an error. */
+    private fun showLoginPage(message: String?) {
+        pinProtection.cancel()
+        generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        stopPrompt()
+        stopSession()
+        closeApi()
+        sessionLoginVerified = false
         mutableState.update {
             it.copy(
                 phase = ConnectionPhase.SIGN_IN_REQUIRED,
+                authScreen = AuthScreen.LOGIN,
+                loginError = message,
+                status = null,
+                users = emptyList(),
+                pairedDevices = emptyList(),
+                faceStatus = FaceStatus(),
+                logs = emptyList(),
+                inviteMaterial = null,
+                unlockOwner = null,
                 busy = false,
                 error = null,
             )
         }
-        pinProtection.request(
-            purpose = PinPurpose.LOGIN,
-            onCancelled = {
-                if (isCurrentConnection(connected, epoch)) {
-                    sessionLoginVerified = false
-                    generation++
-                    closeApi()
-                    mutableState.update {
-                        it.copy(
-                            phase = ConnectionPhase.SIGN_IN_REQUIRED,
-                            status = null,
-                            users = emptyList(),
-                            pairedDevices = emptyList(),
-                            faceStatus = FaceStatus(),
-                            logs = emptyList(),
-                            inviteMaterial = null,
-                            unlockOwner = null,
-                            busy = false,
-                            error = null,
-                        )
-                    }
-                }
-            },
-        ) { pin ->
-            val identity =
-                try {
-                    DeviceAuth.sessionLogin(
-                        connected.api,
-                        pin,
-                        connected.pairing.identity,
-                    )
-                } catch (error: ApiException) {
-                    if (error.errorCode == "invalid_credentials") {
-                        throw IllegalArgumentException(text(R.string.sign_in_invalid_pin))
-                    }
-                    throw error
-                }
-            if (
-                isCurrentConnection(connected, epoch) &&
-                    identity.deviceId == connected.pairing.identity.deviceId
-            ) {
-                sessionLoginVerified = true
-                onAuthenticated()
-            }
+    }
+
+    private fun clearPendingLoginPin() {
+        pendingLoginPin?.fill('\u0000')
+        pendingLoginPin = null
+    }
+
+    fun showLogin() {
+        mutableState.update { it.copy(authScreen = AuthScreen.LOGIN, loginError = null) }
+    }
+
+    fun showPairing() {
+        mutableState.update { it.copy(authScreen = AuthScreen.PAIR, loginError = null) }
+    }
+
+    /** Back to the two-option start page; cancels a login that is still connecting. */
+    fun backToStart() {
+        val current = state.value
+        // Never interrupt a pairing exchange that is already talking to the device.
+        if (current.authScreen == AuthScreen.PAIR && current.busy) return
+        if (current.captureFlow == CaptureFlow.QR) cancelActiveSession()
+        val connecting =
+            current.phase == ConnectionPhase.DISCOVERING ||
+                current.phase == ConnectionPhase.CONNECTING
+        if (current.authScreen == AuthScreen.LOGIN && connecting) {
+            generation++
+            connectionJob?.cancel()
+            connectionJob = null
+            closeApi()
         }
+        clearPendingLoginPin()
+        val paired = pairing != null || pendingPairing != null
+        mutableState.update {
+            it.copy(
+                authScreen = AuthScreen.CHOOSE,
+                loginError = null,
+                busy = if (current.authScreen == AuthScreen.LOGIN) false else it.busy,
+                phase =
+                    when {
+                        paired -> ConnectionPhase.SIGN_IN_REQUIRED
+                        connecting -> ConnectionPhase.UNPAIRED
+                        else -> it.phase
+                    },
+            )
+        }
+    }
+
+    /** Signs in with the paired account's username and PIN. */
+    fun login(username: String, pin: CharArray) {
+        if (!foreground || state.value.busy) {
+            pin.fill('\u0000')
+            return
+        }
+        val owner = pendingPairing ?: pairing
+        val failure =
+            when {
+                owner == null -> text(R.string.login_not_paired)
+                pin.size != 6 || pin.any { it !in '0'..'9' } -> text(R.string.login_pin_invalid)
+                !username.trim().equals(owner.identity.user.name.trim(), ignoreCase = true) ->
+                    text(R.string.login_invalid)
+                else -> null
+            }
+        if (failure != null) {
+            pin.fill('\u0000')
+            mutableState.update { it.copy(loginError = failure) }
+            return
+        }
+        clearPendingLoginPin()
+        pendingLoginPin = pin
+        mutableState.update { it.copy(loginError = null, error = null) }
+        retryConnection()
+    }
+
+    /** Ends this session and returns to the start page. The pairing is kept. */
+    fun logout() {
+        pinProtection.cancel()
+        clearPendingLoginPin()
+        generation++
+        connectionJob?.cancel()
+        connectionJob = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        stopPrompt()
+        stopSession()
+        closeApi()
+        sessionLoginVerified = false
+        clearNewUserDraft()
+        val owner = pendingPairing ?: pairing
+        mutableState.value =
+            BassState(
+                phase =
+                    if (owner != null) ConnectionPhase.SIGN_IN_REQUIRED
+                    else ConnectionPhase.UNPAIRED,
+                authScreen = AuthScreen.CHOOSE,
+                pairedUserName = owner?.identity?.user?.name,
+                exportMaterial = state.value.exportMaterial,
+            )
     }
 
     private fun resumeConnected(
@@ -867,6 +1020,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun failConnection(error: Exception, epoch: Long) {
         if (generation != epoch) return
+        clearPendingLoginPin()
         pinProtection.cancel()
         stopSession()
         stopPrompt()
@@ -909,7 +1063,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 !identityFailure &&
                 error !is BluetoothPermissionException &&
                 error !is BluetoothUnavailableException &&
-                foreground
+                foreground &&
+                // Signing in again needs the PIN, so only an unfinished pairing retries itself.
+                (pendingPairing != null || pendingCommissioning != null)
         ) {
             reconnectJob?.cancel()
             reconnectJob = viewModelScope.launch {

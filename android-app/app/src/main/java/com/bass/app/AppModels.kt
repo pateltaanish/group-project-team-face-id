@@ -20,6 +20,13 @@ enum class ConnectionPhase {
     ERROR,
 }
 
+/** Which page the signed-out app shows: the two-option start page, the login form, or pairing. */
+enum class AuthScreen {
+    CHOOSE,
+    LOGIN,
+    PAIR,
+}
+
 enum class CaptureFlow {
     NONE,
     QR,
@@ -52,6 +59,8 @@ data class CommissioningPrompt(
 data class ExportMaterial(
     val fileName: String,
     val content: String,
+    /** PNG of the invite QR rendered by BASS, shown on screen for the other phone to scan. */
+    val qrPng: ByteArray? = null,
 )
 
 enum class PinPurpose {
@@ -132,7 +141,6 @@ data class DeviceStatus(
     val locked: Boolean = true,
     val ignitionOn: Boolean = false,
     val battery: Int? = null,
-    val signal: Int? = null,
     val online: Boolean = true,
     val simulatedActuator: Boolean = false,
     val actuatorControlAvailable: Boolean = false,
@@ -141,6 +149,7 @@ data class DeviceStatus(
     val cameraSource: String = "unknown",
     val localControls: Boolean = false,
     val controller: ControllerState = ControllerState(),
+    val phoneLockAvailable: Boolean = false,
 )
 
 data class Capabilities(
@@ -248,6 +257,10 @@ data class BassState(
     val promptCountdown: Int? = null,
     val error: String? = null,
     val selectedTab: Tab = Tab.CONSOLE,
+    val authScreen: AuthScreen = AuthScreen.CHOOSE,
+    val loginError: String? = null,
+    /** Account this phone is paired to, or null if it has no pairing. */
+    val pairedUserName: String? = null,
 )
 
 internal val BassState.canControlActuators: Boolean

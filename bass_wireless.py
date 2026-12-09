@@ -370,6 +370,13 @@ def _run(arguments: argparse.Namespace) -> int:
             and os.environ.get("ESP32_TRIGGER_ENABLED", "1") != "0"
         ):
             runtime.start_esp32_link()
+        if (
+            arguments.mode == "pi"
+            and os.environ.get("BASS_UPS_ENABLED", "1") != "0"
+        ):
+            import ups_battery
+
+            ups_battery.start()
         with wireless_servers(
             app,
             host=arguments.host,

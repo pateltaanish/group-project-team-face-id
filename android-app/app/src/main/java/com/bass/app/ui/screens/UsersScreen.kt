@@ -1,19 +1,27 @@
 package com.bass.app.ui.screens
 
+import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +62,9 @@ import com.bass.app.R
 import com.bass.app.User
 import com.bass.app.ui.components.BassCard
 import com.bass.app.ui.components.ChipTone
+import com.bass.app.ui.components.HeroBrush
 import com.bass.app.ui.components.SectionTitle
+import com.bass.app.ui.theme.BassColors
 import com.bass.app.ui.components.StatusChip
 
 @Composable
@@ -100,7 +114,7 @@ fun UsersScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (isAdmin) {
@@ -242,7 +256,7 @@ fun UsersScreen(
         AlertDialog(
             onDismissRequest = viewModel::clearInviteMaterial,
             title = { Text(stringResource(R.string.invite_ready_title)) },
-            text = { Text(stringResource(R.string.invite_ready_description)) },
+            text = { InviteQrContent(material.qrPng) },
             confirmButton = {
                 TextButton(onClick = { inviteExportLauncher.launch(material.fileName) }) {
                     Text(stringResource(R.string.invite_save_action))
@@ -254,6 +268,36 @@ fun UsersScreen(
                 }
             },
         )
+    }
+}
+
+/** Shows the invite QR for the user's phone to scan; falls back to text if BASS sent none. */
+@Composable
+private fun InviteQrContent(qrPng: ByteArray?) {
+    val bitmap =
+        remember(qrPng) {
+            qrPng?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (bitmap != null) {
+            Text(stringResource(R.string.invite_qr_description))
+            Image(
+                bitmap = bitmap,
+                contentDescription = stringResource(R.string.invite_qr_content_description),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .aspectRatio(1f)
+                        .background(Color.White)
+                        .padding(8.dp),
+                filterQuality = FilterQuality.None,
+            )
+        } else {
+            Text(stringResource(R.string.invite_ready_description))
+        }
     }
 }
 
@@ -325,6 +369,25 @@ private fun EnrollmentCard(state: BassState, onCancel: () -> Unit) {
     }
 }
 
+/** Lime gradient tile with the user's initial, as in the concept's people list. */
+@Composable
+private fun UserAvatar(name: String) {
+    Box(
+        modifier =
+            Modifier.size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(HeroBrush),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = name.trim().take(1).uppercase().ifEmpty { "?" },
+            color = BassColors.OnLime,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
 @Composable
 private fun UserCard(
     user: User,
@@ -348,6 +411,8 @@ private fun UserCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            UserAvatar(user.name)
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     user.name,

@@ -48,6 +48,8 @@ PREVIEW_MAX_WIDTH = 640
 PREVIEW_JPEG_QUALITY = 75
 SESSION_TTL_SECONDS = 300
 ESP_KEYWORDS = ("CP210", "CH340", "CH341", "FTDI", "USB-SERIAL", "USB Serial", "Silicon Labs")
+# Pi 5 header UART on GPIO14/15 (dtparam=uart0=on); used when no USB ESP32 is found
+GPIO_UART_PORT = "/dev/ttyAMA0"
 HARDWARE_COOLDOWN_SECONDS = 60
 
 
@@ -73,6 +75,17 @@ class PiRuntime:
     simulated_actuators = False
     actuator_block_reason = "Actuator control is unavailable."
     liveness_available = False
+
+    @property
+    def ignition_available(self) -> bool:
+        # The Accord relay firmware has no ignition relay; set this to 0 there.
+        return os.environ.get("ESP32_IGNITION_ENABLED", "1") != "0"
+
+    @property
+    def lock_available(self) -> bool:
+        # On the Accord, LOCK also arms the alarm; set this to 0 so our system
+        # never locks (automatic or manual). The physical key is unaffected.
+        return os.environ.get("ESP32_LOCK_ENABLED", "1") != "0"
 
     def __init__(self, db_api: Any, *, face_engine: Any | None = None):
         self._db = db_api
@@ -105,6 +118,7 @@ class PiRuntime:
             db_api,
             self._send_command,
             self._log,
+            lock_enabled=self.lock_available,
         )
         self._closed = False
         self._paused = False
@@ -195,6 +209,10 @@ class PiRuntime:
                 "actuator_feedback": self.actuator_feedback,
                 "actuator_control_available": self.actuator_control_available,
                 "simulated_actuators": self.simulated_actuators,
+                "lock_available": self.lock_available,
+                # A paired phone may lock (PIN); with lock_available false this
+                # sends SECURE, the only lock our system issues on the Accord.
+                "phone_lock_available": True,
                 "physical_state_confirmed": False,
                 "controller_state": (
                     self._esp32_link.controller_status()
@@ -423,6 +441,8 @@ class PiRuntime:
             expected_user = canonical_name
             expected_user_id = principal_user.get("id")
         actuation = self._actuation.snapshot()
+        if purpose == "ignition" and not self.ignition_available:
+            raise RuntimeRequestError("ignition is not available on this vehicle", 409)
         if purpose == "ignition":
             # Any authorized driver may start the engine once the car has been
             # unlocked by a face scan; it need not be the person who unlocked.
@@ -779,6 +799,13 @@ class PiRuntime:
                 "command_sent": False,
                 "physical_state_confirmed": False,
             }
+        if running and not self.ignition_available:
+            return {
+                "ok": False,
+                "error": "ignition is not available on this vehicle",
+                "command_sent": False,
+                "physical_state_confirmed": False,
+            }
         if running and ignition_stop_seconds is None:
             try:
                 ignition_stop_seconds = (
@@ -805,6 +832,7 @@ class PiRuntime:
         reason: str = "manual_ui",
         *,
         actor_user_id: str | None = None,
+        manual: bool = False,
     ) -> dict[str, Any]:
         """Cancel work and report lock only after both commands are sent."""
         with self._lock:
@@ -820,6 +848,7 @@ class PiRuntime:
             reason,
             actor_user_id=actor_user_id,
             actor_kind="user" if actor_user_id else "system",
+            manual=manual,
         )
         # A stuck camera teardown must not delay STOP/LOCK command dispatch.
         camera_closed = self._close_camera()
@@ -1085,6 +1114,8 @@ class PiRuntime:
             desc = (getattr(port, "description", "") or "") + (getattr(port, "manufacturer", "") or "")
             if any(keyword.lower() in desc.lower() for keyword in ESP_KEYWORDS):
                 return port.device
+        if os.path.exists(GPIO_UART_PORT):
+            return GPIO_UART_PORT
         return None
 
     def _ensure_serial(self) -> Any:
@@ -1112,7 +1143,7 @@ class PiRuntime:
             return connection
 
     def _send_command(self, command: str, connect: bool = True) -> bool:
-        if command not in {"UNLOCK", "LOCK", "START", "STOP"}:
+        if command not in {"UNLOCK", "LOCK", "SECURE", "START", "STOP"}:
             self._record_error("Unknown actuator command", "serial")
             return False
         return self._write_serial(command, connect=connect)
