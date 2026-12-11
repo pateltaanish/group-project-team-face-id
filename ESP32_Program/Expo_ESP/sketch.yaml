@@ -1,0 +1,11 @@
+profiles:
+  expo:
+    notes: Expo firmware for the Accord perfboard - stepper lock and DC motor ignition, linked to the Pi over UART2.
+    fqbn: esp32:esp32:esp32
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - AccelStepper (1.64.0)
+
+default_profile: expo
